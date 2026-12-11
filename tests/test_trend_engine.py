@@ -475,3 +475,41 @@ class TestDynamicCommentary:
         assert sd["dynamic_commentary"]["notes"] == []
         assert "结构解读" not in display_str
         assert "结构解读" not in ai_context
+
+    @patch(
+        "src.analysis.trend_engine.calculate_deb_prediction",
+        return_value={
+            "prediction": 86.0,
+            "raw_prediction": 86.0,
+            "weights_info": "test weights",
+        },
+    )
+    @patch(
+        "src.analysis.trend_engine._load_deb_normal_stats",
+        return_value={
+            "lead_biases": {"0": 0.0, "1": 0.0, "2": 0.0},
+            "lead_sigmas": {"0": 1.5, "1": 1.5, "2": 1.5},
+            "city_biases": {},
+            "temp_biases": {},
+        },
+    )
+    @patch("src.analysis.trend_engine.update_daily_record")
+    def test_fahrenheit_city_deb_prediction_not_double_converted(
+        self, _udr, _stats, _deb
+    ):
+        data = _make_weather_data(
+            cur_temp=82.0,
+            max_so_far=83.0,
+            om_today_high=86.0,
+            ens_median=85.5,
+            ens_p10=83.0,
+            ens_p90=88.0,
+            local_time="2026-07-15 11:00",
+            recent_temps=[("11:00", 82.0), ("10:00", 81.0), ("09:00", 80.0)],
+        )
+        _, _, sd = analyze_weather_trend(data, "°F", "chicago")
+        assert sd["probability_engine"] == "deb_normal"
+        assert 84.0 <= sd["mu"] <= 88.0
+        vals = [int(b["value"]) for b in sd["probabilities_all"]]
+        assert 85 in vals and 86 in vals and 87 in vals
+

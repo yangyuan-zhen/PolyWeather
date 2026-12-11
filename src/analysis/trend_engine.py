@@ -835,8 +835,13 @@ def analyze_weather_trend(
         except Exception:
             lead_raw = 1
         try:
+            deb_pred_c = (
+                (float(deb_prediction) - 32.0) * 5.0 / 9.0
+                if is_f_city
+                else deb_prediction
+            )
             deb_normal_payload = _build_deb_normal_probability_payload(
-                deb_prediction,
+                deb_pred_c,
                 lead_raw,
                 temp_symbol,
                 _load_deb_normal_stats(),

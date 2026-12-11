@@ -291,39 +291,40 @@ def _build_deb_normal_probability_payload(
     sigma = _sigma_for_lead(stats, lead_key, temp_key)
     mu_c = deb_c + bias
 
-    # Celsius bucket range covering mu +- 4 sigma.
-    lo = int(math.floor(mu_c - 4.0 * sigma))
-    hi = int(math.ceil(mu_c + 4.0 * sigma))
-    buckets_c = [
-        {"value": tau, "probability": round(_bucket_probability(mu_c, sigma, tau), 4)}
-        for tau in range(lo, hi + 1)
-    ]
-    buckets_c = [b for b in buckets_c if b["probability"] > 0.0]
-
-    def _emit(bucket: Dict[str, Any]) -> Dict[str, Any]:
-        tau = bucket["value"]
-        prob = bucket["probability"]
-        if is_fahrenheit_city:
-            tau_f = int(round(_c_to_f(tau)))
-            return {
+    mu_out = mu_c if not is_fahrenheit_city else _c_to_f(mu_c)
+    if is_fahrenheit_city:
+        sigma_f = sigma * 9.0 / 5.0
+        lo_f = int(math.floor(mu_out - 4.0 * sigma_f))
+        hi_f = int(math.ceil(mu_out + 4.0 * sigma_f))
+        probabilities_all = [
+            {
                 "value": tau_f,
                 "range": f"[{tau_f - 0.5}~{tau_f + 0.5})",
                 "probability": prob,
             }
-        return {
-            "value": tau,
-            "range": f"[{tau - 0.5}~{tau + 0.5})",
-            "probability": prob,
-        }
+            for tau_f in range(lo_f, hi_f + 1)
+            if (prob := round(_bucket_probability(mu_out, sigma_f, tau_f), 4)) > 0.0
+        ]
+    else:
+        # Celsius bucket range covering mu +- 4 sigma.
+        lo = int(math.floor(mu_c - 4.0 * sigma))
+        hi = int(math.ceil(mu_c + 4.0 * sigma))
+        probabilities_all = [
+            {
+                "value": tau,
+                "range": f"[{tau - 0.5}~{tau + 0.5})",
+                "probability": prob,
+            }
+            for tau in range(lo, hi + 1)
+            if (prob := round(_bucket_probability(mu_c, sigma, tau), 4)) > 0.0
+        ]
 
-    probabilities_all = [_emit(b) for b in buckets_c]
     probabilities = sorted(
         probabilities_all,
         key=lambda item: _sf(item.get("probability")) or 0,
         reverse=True,
     )[:TOP_BUCKETS]
 
-    mu_out = mu_c if not is_fahrenheit_city else _c_to_f(mu_c)
     return {
         "engine": "deb_normal",
         "mu": round(mu_out, 2),
