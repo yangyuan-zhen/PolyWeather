@@ -179,9 +179,14 @@ def test_payload_fahrenheit_conversion():
     )
     # mu in Fahrenheit = (30.0 + 1.1) * 9/5 + 32 = 88.0
     assert payload["mu"] == pytest.approx(88.0, abs=0.1)
-    # buckets should be whole Fahrenheit degrees
+    # buckets should be whole Fahrenheit degrees without 1.8F gaps and sum to ~1.0
     for b in payload["probabilities"]:
         assert float(b["value"]) == int(b["value"])
+    all_vals = [int(b["value"]) for b in payload["probabilities_all"]]
+    assert all_vals == list(range(min(all_vals), max(all_vals) + 1))
+    assert 87 in all_vals and 88 in all_vals and 89 in all_vals
+    total_prob = sum(b["probability"] for b in payload["probabilities_all"])
+    assert total_prob == pytest.approx(1.0, abs=0.01)
 
 
 def test_payload_none_without_stats(monkeypatch):
