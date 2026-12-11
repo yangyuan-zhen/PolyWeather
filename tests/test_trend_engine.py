@@ -507,7 +507,7 @@ class TestDynamicCommentary:
             local_time="2026-07-15 11:00",
             recent_temps=[("11:00", 82.0), ("10:00", 81.0), ("09:00", 80.0)],
         )
-        _, _, sd = analyze_weather_trend(data, "°F", "nyc")
+        _, _, sd = analyze_weather_trend(data, "°F", "chicago")
         assert sd["probability_engine"] == "deb_normal"
         assert 84.0 <= sd["mu"] <= 88.0
         vals = [int(b["value"]) for b in sd["probabilities_all"]]
